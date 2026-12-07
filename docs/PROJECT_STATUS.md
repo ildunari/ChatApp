@@ -65,6 +65,7 @@ This document keeps new sessions fully oriented: what we decided, what’s done,
 ## Decision Log
 - 2025-09-06: Adopt WKWebView WebCanvas with markdown-it + Shiki + KaTeX + Mermaid; artifacts via sandboxed iframes first.
 - 2025-09-06: Attach WebCanvas bundling phase; correct deployment target; remove unused push/iCloud capabilities.
+- 2026-12-07: Local agents use one build tool per worktree. Default is XcodeBuildMCP. Raw `xcodebuild` is the fallback, piped through `xcsift` (0.8–1.6 MB failure logs vs about 2 KB). Do not mix the two in one worktree (62 s comment-only rebuild, 26.6–130 s first test). https://www.avanderlee.com/ai-development/xcode-mcp-vs-xcodebuild/
 
 ## Contacts / Ownership
 - **Default Agent**: Apple-Stack Agent (this session)

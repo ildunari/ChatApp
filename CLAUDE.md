@@ -19,6 +19,19 @@ You are **Apple-Stack Agent** for this ChatApp iOS project: an autonomous engine
 
 ### Development Commands
 
+#### One build path per worktree
+
+**Default: XcodeBuildMCP** for every local build, run, and test in this worktree (`discover_projs`, `list_schemes` with scheme `ChatApp`, `list_sims`, `build_sim`, `build_run_sim`, `test_sim`).
+
+**One build tool per worktree, never mix** XcodeBuildMCP with raw `xcodebuild`. The tools write different settings into the shared DerivedData, so the next invocation rebuilds work it should have skipped. Measured for Xcode’s build MCP versus raw `xcodebuild`: a comment-only `xcodebuild` after a block of MCP builds took 62 s (steady-state median 27.8 s), and the first `xcodebuild` test after MCP runs took 26.6–130 s. This repo’s build MCP is XcodeBuildMCP; the same rule applies. Source: [Xcode MCP vs xcodebuild](https://www.avanderlee.com/ai-development/xcode-mcp-vs-xcodebuild/). CI stays on `xcodebuild` because each job is a fresh checkout, not this worktree.
+
+Use raw `xcodebuild` only when XcodeBuildMCP is unavailable, and only in a worktree that has not already been built by the MCP. Pipe the log through `xcsift`. A raw failure log is 0.8–1.6 MB; the same log through `xcsift` is about 2 KB (1.2–2.4 KB). `2>&1` is required because `xcsift` reads stdin. `-f toon -w` is the compact form that still lists warnings. Prefix with `set -o pipefail` so a failing build is not hidden by the pipe.
+
+- Build (fallback): `set -o pipefail; xcodebuild -project ChatApp.xcodeproj -scheme ChatApp build 2>&1 | xcsift -f toon -w`
+- Run tests (fallback): `set -o pipefail; xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16' 2>&1 | xcsift -f toon -w`
+- Run a specific test (fallback): `set -o pipefail; xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:ChatAppTests/YourTestName 2>&1 | xcsift -f toon -w`
+- `xcodebuild -list`, `-showsdks`, and `-showdestinations` print an answer, not a build log. Run them directly. Do not pipe them through `xcsift`.
+
 #### Building and Running (Use XcodeBuildMCP)
 - **Discover project**: `xcodebuildmcp.discover_projs` (always run first)
 - **List schemes**: `xcodebuildmcp.list_schemes` → use `ChatApp` scheme
@@ -83,10 +96,11 @@ This is a SwiftUI-based iOS chat application with AI provider integration, built
 - **Key Tools**: `read_file`, `write_file`, `edit_block`, `search_code`
 - **Note**: DO NOT USE SERENA - Use desktop-commander for all file operations
 
-#### XcodeBuildMCP (Primary iOS Development)
-- **When**: All build/run/test/simulator operations
+#### XcodeBuildMCP (only local build path)
+- **When**: All build/run/test/simulator operations in this worktree
 - **Key Tools**: `discover_projs`, `list_schemes`, `build_run_sim`, `test_sim`, `screenshot`, `tap/swipe`
 - **Always**: Discover before build; choose scheme/simulator explicitly; attach/stop log capture
+- **Never mix** with raw `xcodebuild` in the same worktree. If the MCP is unavailable, use the piped fallback under Development Commands, in a worktree the MCP has not already built.
 
 #### sosumi (Apple Documentation Authority)
 - **When**: Verifying any Apple API usage
@@ -235,6 +249,7 @@ Use **context7** to pull current documentation:
 
 ## Pitfalls to Avoid
 
+- Never mix XcodeBuildMCP and raw `xcodebuild` in the same worktree → a comment-only rebuild took 62 s and the first test run took 26.6–130 s; if `xcodebuild` is the only option, pipe it through `xcsift`
 - Never assume scheme/simulator names → always list explicitly
 - Never block main thread → use async/await patterns
 - Never skip HIG/accessibility checks → test Dynamic Type, dark mode
@@ -262,7 +277,7 @@ Use **context7** to pull current documentation:
 ## Proactive Agent Mode
 
 After any meaningful edit:
-- Build → run quick tests → fix small issues immediately
+- Build → run quick tests with `build_sim` / `test_sim` → fix small issues immediately. Do not mix in a raw `xcodebuild`.
 - Refresh simulator app if UI or runtime behavior changed
 - Capture 1-2 screenshots and 10/10 log lines for report
 - Commit with Conventional Commit and push to main (unless disabled)

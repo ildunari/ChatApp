@@ -9,10 +9,18 @@ This guide helps contributors work efficiently in this SwiftUI iOS project.
 - `ChatApp.xcodeproj/`, `ChatApp.xctestplan`: Xcode project and test plan.
 
 ## Build, Test, and Development Commands
+
+**Default build path for this worktree: XcodeBuildMCP only.** Discover, build, run, and test with `discover_projs`, `list_schemes` (scheme `ChatApp`), `list_sims`, `build_sim`, `build_run_sim`, and `test_sim`. Tool names are under **MCP Tooling & Routing** below.
+
+**One build tool per worktree, never mix.** Do not run a raw `xcodebuild` build or test in a worktree where XcodeBuildMCP (or any other build MCP) has already built or tested. The tools write different settings into the shared DerivedData, so the next invocation rebuilds work it should have skipped. Antoine van der Lee measured Xcode’s build MCP against raw `xcodebuild` on one project: a comment-only `xcodebuild` after a block of MCP builds took 62 s (steady-state median 27.8 s), and the first `xcodebuild` test after MCP runs took 26.6–130 s. This repo’s build MCP is XcodeBuildMCP; the same rule applies. Source: [Xcode MCP vs xcodebuild](https://www.avanderlee.com/ai-development/xcode-mcp-vs-xcodebuild/). CI stays on `xcodebuild` because each job is a fresh checkout, not this worktree.
+
+Use raw `xcodebuild` only when XcodeBuildMCP is unavailable, and only in a worktree that has not already been built by the MCP. Pipe the log through `xcsift`. A raw failure log is 0.8–1.6 MB; the same log through `xcsift` is about 2 KB (1.2–2.4 KB). `2>&1` is required because `xcsift` reads stdin. `-f toon -w` is the compact form that still lists warnings. Prefix with `set -o pipefail` so a failing build is not hidden by the pipe.
+
 - Open in Xcode: `open ChatApp.xcodeproj`.
-- Build (CLI): `xcodebuild -project ChatApp.xcodeproj -scheme ChatApp build`.
-- Run tests (CLI): `xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16'`.
-- Run a specific test: `xcodebuild test -only-testing:ChatAppTests/YourTestName …` (adjust names). Use `xcrun simctl list devices` to pick an available simulator.
+- Build (fallback): `set -o pipefail; xcodebuild -project ChatApp.xcodeproj -scheme ChatApp build 2>&1 | xcsift -f toon -w`
+- Run tests (fallback): `set -o pipefail; xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16' 2>&1 | xcsift -f toon -w`
+- Run a specific test (fallback): `set -o pipefail; xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:ChatAppTests/YourTestName 2>&1 | xcsift -f toon -w` (adjust the test name). Use `xcrun simctl list devices` to pick an available simulator.
+- `xcodebuild -list`, `-showsdks`, and `-showdestinations` print an answer, not a build log. Run them directly. Do not pipe them through `xcsift` (it drops the answer), and they do not count as mixing build tools.
 
 ## Project Status & Docs
 - **Rolling Status/Handoff**: `docs/PROJECT_STATUS.md` (update each work session)
@@ -53,7 +61,7 @@ Housekeeping:
 ## Agent Behavior (Xcode & MCP)
 - Control loop: Plan → Ask (if missing context) → Execute (small, safe batches) → Verify (build/test pass + logs) → Summarize → Confirm for high‑impact actions.
 - Tool routing (use in this order):
-  - `XcodeBuildMCP`: primary for build/test/run, simulators, logs. Prefer:
+  - `XcodeBuildMCP`: the only build/test/run tool in this worktree. Do not also run raw `xcodebuild` here (see [Build, Test, and Development Commands](#build-test-and-development-commands)). Prefer:
     - List sims: `list_sims` → pick available iOS version.
     - Build: `build_sim` or `build_macos` with `scheme=ChatApp`.
     - Run on sim: `build_run_sim` (set `simulatorName='iPhone 16'` or discover via `list_sims`).
@@ -85,7 +93,7 @@ Housekeeping:
 - Report: Summarize results with commands run, artifacts, next steps.
 
 ## MCP Tooling & Routing
-- XcodeBuildMCP: Primary for build/test/run/simulators/logs.
+- XcodeBuildMCP: the only build/test/run tool in this worktree (simulators and logs included). Never mix it with raw `xcodebuild` in the same worktree.
   - Discover: `discover_projs` → `list_schemes` (use `ChatApp`) → `list_sims`.
   - Build/Run: `build_sim` / `build_run_sim` with explicit simulator (e.g., `iPhone 16`).
   - Logs/UI: `start_sim_log_cap` → `stop_sim_log_cap`; `screenshot`, `tap`, `gesture`, `type_text` for UI automation.
@@ -110,7 +118,7 @@ Housekeeping:
 3. Code: Small focused edits; avoid blocking the main thread.
 4. Build: `build_sim` → fix warnings before proceeding.
 5. Run & Observe: `build_run_sim` → attach logs → `stop_sim_log_cap`.
-6. Test: `xcodebuild test -project ChatApp.xcodeproj -scheme ChatApp -destination 'platform=iOS Simulator,name=iPhone 16'` (or use `ChatApp.xctestplan`); include UI tests where UI changed.
+6. Test: `test_sim` with scheme `ChatApp` (or `ChatApp.xctestplan`); include UI tests where UI changed. Do not shell out to `xcodebuild test` in this worktree.
 7. Accessibility: Verify Dynamic Type, dark mode, VoiceOver.
 8. Cleanup: Remove temp files/log captures.
 9. Report: Structured summary with artifacts and next steps.
@@ -144,7 +152,7 @@ Housekeeping:
 
 ## Proactive Agent Mode (Default)
 - After any meaningful edit:
-  - Build → run quick tests (`xcodebuild test` or `test_sim`), fix small issues now.
+  - Build → run quick tests with `build_sim` / `test_sim`, fix small issues now. Do not mix in a raw `xcodebuild` test.
   - Refresh the simulator app if UI or runtime behavior changed (see section above).
   - Capture 1–2 screenshots and 10/10 log lines for the report.
   - Commit with Conventional Commit and push to `main` (or feature branch) automatically unless user disabled auto‑push for the task.
@@ -153,6 +161,7 @@ Housekeeping:
 
 ## Pitfalls to Avoid
 - Assuming scheme/simulator names: always list explicitly and pick a concrete simulator.
+- One build tool per worktree, never mix: XcodeBuildMCP and raw `xcodebuild` in the same worktree cost a 62 s comment-only rebuild or a 26.6–130 s first test run. If `xcodebuild` is the only option, pipe it through `xcsift`.
 - Blocking the main thread: keep networking and heavy work off the main actor.
 - Skipping HIG/accessibility: validate Dynamic Type, dark mode, and VoiceOver.
 - SwiftData integrity: maintain relationships and test cascading deletes.
@@ -212,10 +221,10 @@ Housekeeping:
 
 ## Build & Dependencies Snapshot
 
-- Schemes: `ChatApp`, `MarkdownUI` (verified via `xcodebuild -list`, 2025‑09‑06)
+- Schemes: `ChatApp`, `MarkdownUI` (verified via `xcodebuild -list`, 2025‑09‑06; `-list` is not a build and is not piped through `xcsift`)
 - SPM (resolved locally):
   - MarkdownUI 2.4.1, cmark‑gfm 0.6.0, NetworkImage 6.0.1, SwiftMath 1.7.3, HighlighterSwift 1.1.7
-- Quick build check (2025‑09‑06): `xcodebuild -project ChatApp.xcodeproj -scheme ChatApp -destination 'generic/platform=iOS Simulator' build` succeeded.
+- Quick build check (2025‑09‑06): scheme `ChatApp` for the iOS Simulator succeeded. That check predates the XcodeBuildMCP-only rule; do not repeat it as a raw `xcodebuild` in a worktree that uses the MCP.
 
 ## Key Flows
 
@@ -252,3 +261,4 @@ Housekeeping:
 ## Decision Log
 
 - 2025‑09‑06: Added repo‑specific Codebase Map, build/dependency snapshot, key flows, troubleshooting, and backlog to AGENTS.md.
+- 2026‑12‑07: Local agents use XcodeBuildMCP only in a worktree. Raw `xcodebuild` is the fallback and is piped through `xcsift` (failure logs 0.8–1.6 MB raw vs about 2 KB). One build tool per worktree, never mix (62 s comment-only rebuild, 26.6–130 s first test). https://www.avanderlee.com/ai-development/xcode-mcp-vs-xcodebuild/
