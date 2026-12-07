@@ -25,6 +25,11 @@ Update flow per session:
 - After changes: update Status Snapshot + Decision Log; adjust TODOs
 - Include test notes and screenshots in your summary output
 
+Housekeeping:
+- Delete leftovers you no longer need: DerivedData, `build/`, `BuildLogs/`, `*.xcresult`, `test-results/`, `xcov_report/`, `.scratch/`, `*.tmp`/`*.bak`, and stale copies under the ignored `ChatApp/ChatApp/WebCanvas/`. Keep the tracked bundle in `ChatApp/WebCanvas/dist/`; rebuild it with `npm run build` in `webcanvas/` rather than editing it.
+- Keep `docs/PROJECT_STATUS.md` and `docs/TODO.md` short: replace finished or superseded status and TODO entries instead of appending (the Decision Log stays append-only), and delete a `docs/` note once it no longer applies.
+- When behavior, paths or setup change, update `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` and the relevant `docs/` file in the same change.
+
 ## Coding Style & Naming Conventions
 - Indentation: 4 spaces; trim trailing whitespace.
 - Swift: camelCase for vars/functions; PascalCase for types; one primary type per file.

@@ -283,5 +283,9 @@ After any meaningful edit:
 - `docs/PROJECT_STATUS.md`: Rolling status/handoff (update each session)
 - `docs/TODO.md`: Current task checklist
 - `docs/WEB_CANVAS_MIGRATION.md`: Migration specifications
-- `TASKS.md`: Checkbox plan with ≤8 atomic steps
-- `DECISIONS.md`: Architecture decisions with doc links
+- Decision log: the Decision Log in `docs/PROJECT_STATUS.md`
+
+**Housekeeping**:
+- Delete leftovers you no longer need: DerivedData, `build/`, `BuildLogs/`, `*.xcresult`, `test-results/`, `xcov_report/`, `.scratch/`, `*.tmp`/`*.bak`, and stale copies under the ignored `ChatApp/ChatApp/WebCanvas/`. Keep the tracked bundle in `ChatApp/WebCanvas/dist/`; rebuild it with `npm run build` in `webcanvas/` rather than editing it.
+- Keep `docs/PROJECT_STATUS.md` and `docs/TODO.md` short: replace finished or superseded status and TODO entries instead of appending (the Decision Log stays append-only), and delete a `docs/` note once it no longer applies.
+- When behavior, paths or setup change, update `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md` and the relevant `docs/` file in the same change.
